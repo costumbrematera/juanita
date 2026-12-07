@@ -1,0 +1,56 @@
+name: Compilar APKs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descomprimir proyecto
+        run: unzip -o MoviFit.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Descargar modelo de deteccion de cuerpo
+        working-directory: MoviFit
+        run: |
+          mkdir -p phone/src/main/assets
+          curl -L -o phone/src/main/assets/pose_landmarker_lite.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task
+
+      - name: Compilar
+        working-directory: MoviFit
+        run: gradle assembleDebug --stacktrace
+
+      - name: Juntar APKs
+        run: |
+          mkdir -p salida
+          cp MoviFit/phone/build/outputs/apk/debug/phone-debug.apk salida/MoviFit-Celular.apk
+          cp MoviFit/tv/build/outputs/apk/debug/tv-debug.apk salida/MoviFit-TV.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoviFit-APKs
+          path: salida/*.apk
+
+      - name: Publicar descarga directa
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ultima
+          name: MoviFit (ultima version)
+          files: salida/*.apk
+          prerelease: true
